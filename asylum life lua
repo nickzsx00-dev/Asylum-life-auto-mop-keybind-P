@@ -1,0 +1,106 @@
+loadstring([[
+-- Asylum Life Auto Mop (Respawn Supported)
+local player = game.Players.LocalPlayer
+local AUTO_MOP_ENABLED = true
+local MOP_NAME = "Mop"
+local CLEAN_RANGE = 60
+local CLEAN_DELAY = 0.4
+
+local function getCharacter()
+    return player.Character or player.CharacterAdded:Wait()
+end
+
+local function getMop()
+    local char = getCharacter()
+    for _, v in ipairs(char:GetChildren()) do
+        if v:IsA("Tool") and v.Name:find(MOP_NAME) then return v end
+    end
+    for _, v in ipairs(player.Backpack:GetChildren()) do
+        if v:IsA("Tool") and v.Name:find(MOP_NAME) then
+            char:WaitForChild("Humanoid"):EquipTool(v)
+            return v
+        end
+    end
+    return nil
+end
+
+local function findSpills()
+    local spills = {}
+    local char = getCharacter()
+    local root = char:FindFirstChild("HumanoidRootPart")
+    if not root then return spills end
+
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("BasePart") and obj.Transparency < 1 then
+            local name = obj.Name:lower()
+            if name:find("spill") or name:find("puddle") or name:find("liquid") or name:find("blood") then
+                if (root.Position - obj.Position).Magnitude <= CLEAN_RANGE then
+                    table.insert(spills, obj)
+                end
+            end
+        end
+    end
+    return spills
+end
+
+local function cleanSpill(spill)
+    local mop = getMop()
+    if not mop then return end
+
+    local root = getCharacter():FindFirstChild("HumanoidRootPart")
+    if root then
+        root.CFrame = CFrame.lookAt(root.Position, spill.Position)
+    end
+
+    if mop:FindFirstChild("Handle") then
+        mop:Activate()
+    end
+
+    for _, prompt in ipairs(spill:GetDescendants()) do
+        if prompt:IsA("ProximityPrompt") then
+            fireproximityprompt(prompt, 0)
+        end
+    end
+    task.wait(CLEAN_DELAY)
+end
+
+local function autoMop()
+    while AUTO_MOP_ENABLED do
+        local char = getCharacter()
+        local hum = char:FindFirstChild("Humanoid")
+        if hum and hum.Health > 0 then
+            local mop = getMop()
+            if not mop then
+                task.wait(1)
+                continue
+            end
+
+            local spills = findSpills()
+            for _, spill in ipairs(spills) do
+                if spill.Parent then
+                    cleanSpill(spill)
+                end
+            end
+        end
+        task.wait(0.3)
+    end
+end
+
+-- Respawn Support
+player.CharacterAdded:Connect(function()
+    task.wait(1.5)
+    getMop()
+end)
+
+-- Toggle with P key
+game:GetService("UserInputService").InputBegan:Connect(function(input, gp)
+    if gp then return end
+    if input.KeyCode == Enum.KeyCode.P then
+        AUTO_MOP_ENABLED = not AUTO_MOP_ENABLED
+        print("Auto Mop:", AUTO_MOP_ENABLED and "ON" or "OFF")
+    end
+end)
+
+print("Asylum Life Auto Mop Loaded | Press P to Toggle")
+task.spawn(autoMop)
+]])()
